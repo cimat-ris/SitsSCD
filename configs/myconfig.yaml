@@ -1,0 +1,152 @@
+root_dir:  '.'
+data_dir: ${root_dir}/datasets
+computer:
+  devices: 1
+  num_workers: 8
+  progress_bar_refresh_rate: 2
+  sync_batchnorm: False
+  accelerator: gpu
+  precision: 16-mixed
+  strategy: auto
+  num_nodes: 1
+dataset:
+    name: Muds
+    global_batch_size: 1
+    num_channels: 3
+    num_classes: 2
+    ignore_index: 2
+    class_names: ["not building", "building"]
+
+    train_dataset:
+      _partial_: true
+      _target_: data.data.Muds
+      path: ${data_dir}/Muds/
+      split: train
+      train_length: 12
+
+    val_dataset_out:
+      _partial_: true
+      _target_: data.data.Muds
+      path: ${data_dir}/Muds/
+      split: val
+      domain_shift: true
+
+    val_dataset_in:
+      _partial_: true
+      _target_: data.data.Muds
+      path: ${data_dir}/Muds/
+      split: val
+      domain_shift: false
+
+    test_dataset_out:
+      _partial_: true
+      _target_: data.data.Muds
+      path: ${data_dir}/Muds/
+      split: test
+      domain_shift: true
+
+    test_dataset_in:
+      _partial_: true
+      _target_: data.data.Muds
+      path: ${data_dir}/Muds/
+      split: test
+
+model:
+  name: multiUTAE
+  optimizer:
+    optim:
+      _target_: torch.optim.AdamW
+      lr: 1e-4
+      betas: [0.9, 0.999]
+      weight_decay: 0.01
+
+    exclude_ln_and_biases_from_weight_decay: False
+  lr_scheduler:
+    _partial_: true
+    _target_: utils.lr_scheduler.WarmupLR
+    warmup_steps: 0
+  network:
+    instance:
+      _target_: models.networks.multiutae.MultiUTAE
+      input_dim: ${dataset.num_channels}
+      num_classes: ${dataset.num_classes}
+      in_features: 512
+      str_conv_k: 4
+      str_conv_s: 2
+      str_conv_p: 1
+      agg_mode: "att_group"
+      encoder_norm: "group"
+      n_head: 16
+      d_k: 4
+      pad_value: 0
+      padding_mode: "reflect"
+      T: 1000
+      offset: 10
+  loss:
+    instance:
+      _target_: models.losses.Losses
+      mix: {
+        focal : 1.0,
+      }
+      ignore_index: ${dataset.ignore_index}
+  val_metrics:
+    _target_: metrics.scd_metrics.SCDMetric
+    num_classes: ${dataset.num_classes}
+    class_names: ${dataset.class_names}
+    ignore_index: ${dataset.ignore_index}
+
+  test_metrics:
+    _target_: metrics.scd_metrics.SCDMetric
+    num_classes: ${dataset.num_classes}
+    class_names: ${dataset.class_names}
+    ignore_index: ${dataset.ignore_index}
+
+datamodule:
+  _target_: data.datamodule.ImageDataModule
+  train_dataset: ${dataset.train_dataset}
+  val_dataset_out: ${dataset.val_dataset_out}
+  val_dataset_in: ${dataset.val_dataset_in}
+  test_dataset_out: ${dataset.test_dataset_out}
+  test_dataset_in: ${dataset.test_dataset_in}
+  global_batch_size: ${dataset.global_batch_size}
+  num_workers: ${computer.num_workers}
+  num_nodes: ${computer.num_nodes}
+  num_devices: ${computer.devices}
+
+trainer:
+  _target_: pytorch_lightning.Trainer
+  devices: ${computer.devices}
+  accelerator: ${computer.accelerator}
+  strategy: ${computer.strategy}
+  num_nodes: ${computer.num_nodes}
+  precision: ${computer.precision}
+  max_epochs: 500
+  check_val_every_n_epoch: 10
+
+logger:
+  _target_: pytorch_lightning.loggers.WandbLogger
+  save_dir: ${root_dir}
+  name: ${experiment_name}
+  project: sitsscd
+  log_model: False
+  offline: False
+  entity: imaginelab
+
+checkpoints:
+  _target_: pytorch_lightning.callbacks.ModelCheckpoint
+  dirpath: ${root_dir}/checkpoints/${experiment_name}
+  filename: 'best_miou_ckpt'
+  monitor: val/miou
+  save_last: True
+  save_top_k: 1
+  every_n_epochs: 1
+  mode: max
+  enable_version_counter: False
+  
+progress_bar:
+  _target_: pytorch_lightning.callbacks.TQDMProgressBar
+  refresh_rate: ${computer.progress_bar_refresh_rate}
+
+experiment_name: ${dataset.name}_${model.name}
+mode: train # change that to eval to do the testing
+num_classes: ${dataset.num_classes}
