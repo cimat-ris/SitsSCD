@@ -58,21 +58,9 @@ def init_datamodule(cfg):
     datamodule = instantiate(cfg.datamodule)
     return datamodule
 
-
-def hydra_boilerplate(cfg):
-    dict_config = OmegaConf.to_container(cfg, resolve=True)
-    callbacks = callback_init(cfg)
-    datamodule = init_datamodule(cfg)
-    project_init(cfg)
-    trainer, model, ckpt_path = load_model(cfg, dict_config, None, callbacks)
-    return trainer, model, datamodule, ckpt_path
-
-
 def main():
     cfg = OmegaConf.load("configs/myconfig.yaml")
     dict_config = OmegaConf.to_container(cfg, resolve=True)
-    print(dict_config)
-
     callbacks = callback_init(cfg)
     datamodule = init_datamodule(cfg)
     project_init(cfg)
