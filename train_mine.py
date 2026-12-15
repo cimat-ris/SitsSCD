@@ -1,4 +1,6 @@
 import os
+
+from tqdm import tqdm
 from models.module import SitsScdModel
 from os.path import isfile, join
 from shutil import copyfile
@@ -112,7 +114,8 @@ def main():
     # My own version without lightning
     for epoch in range(cfg.trainer.max_epochs):
         model.train()
-        for batch in datamodule.train_dataloader():
+        # Progress bar for training loop
+        for batch in tqdm(datamodule.train_dataloader(), desc=f"Training Epoch {epoch}"):
             # Move all elements of the batch dictionary to GPU, if they are tensors
             batch = {k: v.to("cuda") if isinstance(v, torch.Tensor) else v for k, v in batch.items()}
             batch["data"] = batch["data"].float()  # Ensure data is float32
