@@ -97,7 +97,7 @@ def main():
     #trainer.fit(model, datamodule=datamodule, ckpt_path=None)
 
     # Optimizer
-    optimizer = instantiate(cfg.optimizer, params=model.parameters())
+    optimizer = torch.optim.Adam(params=model.parameters(), lr=cfg.model.optimizer.optim.lr)
 
     best_val_loss = float('inf')  # Initialize best validation loss
     # My own version without lightning
