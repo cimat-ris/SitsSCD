@@ -128,7 +128,8 @@ def main():
             optimizer.step()
             optimizer.zero_grad()
             model.zero_grad()
-            loss.detach ()
+            loss['focal'].detach()
+            loss['loss'].detach()
         print(f"Epoch {epoch}, Training Loss: {loss['focal']}")
         # Validation loop
         model.eval()
