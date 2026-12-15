@@ -21,7 +21,11 @@ def wandb_init(cfg):
             wandb_id = f.readline()
     else:
         rank = _get_rank()
-        wandb_id = wandb.util.generate_id()
+
+        #from wandl.util import generate_id
+        from wandb.sdk.lib.runid import generate_id
+        wandb_id = generate_id()
+
         print(f"Generated wandb id: {wandb_id}")
         if rank == 0 or rank is None:
             with open(join(directory, "wandb_id.txt"), "w") as f:
@@ -71,6 +75,8 @@ def callback_init(cfg):
 
 def init_datamodule(cfg):
     datamodule = instantiate(cfg.datamodule)
+    datamodule.prepare_data()  # Downloads/processes data if defined
+    datamodule.setup(stage="fit")  # Instantiates self.train_dataset and self.val_dataset
     return datamodule
 
 def main():
@@ -97,24 +103,30 @@ def main():
     #trainer.fit(model, datamodule=datamodule, ckpt_path=None)
 
     # Optimizer
-    optimizer = torch.optim.Adam(params=model.parameters(), lr=cfg.model.optimizer.optim.lr)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.model.optimizer.optim.lr)
 
     best_val_loss = float('inf')  # Initialize best validation loss
+
+    model.to("cuda")  # Move model to GPU
+
     # My own version without lightning
     for epoch in range(cfg.trainer.max_epochs):
         model.train()
         for batch in datamodule.train_dataloader():
+            # Move all elements of the batch dictionary to GPU, if they are tensors
+            batch = {k: v.to("cuda") if isinstance(v, torch.Tensor) else v for k, v in batch.items()}
+            batch["data"] = batch["data"].float()  # Ensure data is float32
             loss = model.training_step(batch, batch_idx=0)
-            print(f"Epoch {epoch}, Loss: {loss.item()}")
             # Here you would typically perform backpropagation and optimizer steps
             # Perform backpropagation and optimizer steps
-            loss.backward()
-            
+            print(loss['focal'])
+
+            loss['focal'].backward()
             optimizer.step()
             optimizer.zero_grad()
             model.zero_grad()
-            loss.detach()
-
+            loss.detach ()
+        print(f"Epoch {epoch}, Training Loss: {loss['focal']}")
         # Validation loop
         model.eval()
         with torch.no_grad():
