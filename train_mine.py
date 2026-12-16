@@ -24,8 +24,8 @@ def wandb_init(cfg):
     else:
         rank = _get_rank()
 
-        #from wandl.util import generate_id
-        from wandb.sdk.lib.runid import generate_id
+        from wandl.util import generate_id
+        #from wandb.sdk.lib.runid import generate_id
         wandb_id = generate_id()
 
         print(f"Generated wandb id: {wandb_id}")
@@ -122,8 +122,6 @@ def main():
             loss = model.training_step(batch, batch_idx=0)
             # Here you would typically perform backpropagation and optimizer steps
             # Perform backpropagation and optimizer steps
-            print(loss['focal'])
-
             loss['focal'].backward()
             optimizer.step()
             optimizer.zero_grad()
@@ -132,18 +130,18 @@ def main():
             loss['loss'].detach()
         print(f"Epoch {epoch}, Training Loss: {loss['focal']}")
         # Validation loop
-        model.eval()
-        with torch.no_grad():
-            for batch in datamodule.val_dataloader():
-                val_loss = model.validation_step(batch, batch_idx=0)
-                print(f"Epoch {epoch}, Validation Loss: {val_loss.item()}")
+        if False:
+            model.eval()
+            with torch.no_grad():
+                for batch in datamodule.val_dataloader():
+                    val_loss = model.validation_step(batch, batch_idx=0, dataloader_idx=0)
+                    print(f"Epoch {epoch}, Validation Loss: {val_loss.item()}")
 
-        # If val_loss is better than previous best, save the model checkpoint
-        # You can implement your own logic to track the best validation loss and save the model accordingly
-        if val_loss < best_val_loss:
-            best_val_loss = val_loss
-            torch.save(model.state_dict(), join(cfg.checkpoints.dirpath, "best_model.pth"))
-            print(f"Saved best model at epoch {epoch} with validation loss {best_val_loss.item()}")
+            # If val_loss is better than previous best, save the model checkpoint
+            # You can implement your own logic to track the best validation loss and save the model accordingly
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+    torch.save(model.state_dict(), join(cfg.checkpoints.dirpath, "best_model.pth"))
 
 if __name__ == "__main__":
     main()
